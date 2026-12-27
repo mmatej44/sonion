@@ -1,0 +1,10 @@
+{
+  "id": "sonion.try",
+  "version": "1.0.0",
+  "name": "Test film",
+  "description": "One film, to try the setup with",
+  "types": ["movie"],
+  "resources": ["catalog", "meta", "stream"],
+  "idPrefixes": ["try"],
+  "catalogs": [{ "type": "movie", "id": "try", "name": "Test" }]
+}

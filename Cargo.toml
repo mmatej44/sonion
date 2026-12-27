@@ -1,0 +1,70 @@
+[package]
+name = "sonion"
+version = "0.1.3"
+edition = "2024"
+rust-version = "1.95"
+description = "A lightweight desktop client for Stremio add-ons, written in Rust"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Interface: immediate mode, drawn with OpenGL so libmpv can share the window.
+eframe = { version = "0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "glow",
+    "links",
+    "system_fonts",
+    "wayland",
+    "x11",
+] }
+# Only here to turn on winit's own defaults (window decorations on GNOME, dlopen).
+winit = "0.30"
+raw-window-handle = "0.6"
+resvg = { version = "0.51", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+# Add-on protocol, storage and networking.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "http2", "stream"] }
+percent-encoding = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
+directories = "6"
+getrandom = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+# Playback.
+libloading = "0.9"
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+
+# Already part of the tree through eframe's accessibility support.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false }
+
+# To open the links of add-ons, once the user asks for it.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+
+# Puts the icon into the program for Windows.
+[build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# Dependencies stay fast in debug builds, or image decoding and hashing crawl.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Changed to start films sooner, and to start at all on systems without IPv6. See vendor/README.md.
+[patch.crates-io]
+librqbit = { path = "vendor/librqbit" }
+librqbit-tracker-comms = { path = "vendor/librqbit-tracker-comms" }

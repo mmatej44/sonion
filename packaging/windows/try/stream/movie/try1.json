@@ -1,0 +1,11 @@
+{
+  "streams": [
+    {
+      "name": "Test\n360p",
+      "title": "A.test.film.360p.mkv\n👤 1 💾 52 kB",
+      "infoHash": "573e7223fe159e1f32dd8061e43008ae4071190b",
+      "fileIdx": 0,
+      "sources": ["tracker:http://127.0.0.1:7700/announce"]
+    }
+  ]
+}

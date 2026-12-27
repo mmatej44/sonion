@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=sonion
+GenericName=Video player
+Comment=Films and series from Stremio add-ons
+Exec=sonion
+Icon=sonion
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=Stremio;add-ons;films;movies;series;torrents;
+StartupWMClass=sonion

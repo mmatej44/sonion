@@ -1,0 +1,106 @@
+# Builds the setup for Windows and tries it out on one. When a release is published, the setup is
+# attached to it, once it passed the trial. That one clicks through the program, so when a button has
+# moved, packaging/windows/try.ps1 has to follow.
+name: Setup for Windows
+
+on:
+  release:
+    types: [published]
+  # Only branches, because a release also makes a tag. That would start a second run, which stops the
+  # first one before it has attached anything.
+  push:
+    branches: ["**"]
+    paths: [.github/workflows/setup.yml, "packaging/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends cmake g++-mingw-w64-x86-64-posix \
+            gcc-mingw-w64-x86-64 make meson nasm ninja-build nsis pkg-config python3-jinja2 xz-utils
+          # Newer than 1.100 needs a newer linker than Ubuntu 24.04 has. See build.sh.
+          rustup toolchain install 1.97.0 --profile minimal --target x86_64-pc-windows-gnu
+          rustup default 1.97.0
+      # The video library takes most of the time and changes the least, so it is kept.
+      - name: Fetch the video library, if it was built before
+        id: kept
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            target/windows/libmpv/key
+            target/windows/libmpv/libmpv-2.dll
+            target/windows/libmpv/licenses.txt
+            target/windows/libmpv/sources
+          key: libmpv-${{ hashFiles('packaging/windows/libmpv.*') }}
+      - name: Build the video library, unless it was fetched
+        run: bash packaging/windows/libmpv.sh "$PWD/target/windows/libmpv"
+      - name: Keep the video library
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            target/windows/libmpv/key
+            target/windows/libmpv/libmpv-2.dll
+            target/windows/libmpv/licenses.txt
+            target/windows/libmpv/sources
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+      - name: Build the program and the setup
+        run: bash packaging/windows/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: |
+            target/windows/sonion-Setup.exe
+            target/windows/libmpv-sources.tar
+          if-no-files-found: error
+
+  try:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup
+      - name: Get a common screen, and an OpenGL that needs no graphics card
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+      - name: Install sonion, play a film, update and remove it
+        run: packaging/windows/try.ps1 sonion-Setup.exe pictures
+        env:
+          MESA: C:\msys64\ucrt64\bin
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+
+  attach:
+    if: github.event_name == 'release'
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup
+      - run: gh release upload "$TAG" --clobber sonion-Setup.exe libmpv-sources.tar
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
